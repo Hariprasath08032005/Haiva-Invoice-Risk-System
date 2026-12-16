@@ -3,6 +3,7 @@ import {
   BankChangeHistory,
   PaginatedResponse,
   Supplier,
+  SupplierDocument,
   SupplierTransaction,
 } from "@/types/risk";
 
@@ -25,5 +26,11 @@ export function getSupplierTransactions(supplierId: number, skip = 0, limit = 50
 export function getSupplierBankHistory(supplierId: number, skip = 0, limit = 50) {
   return apiFetch<PaginatedResponse<BankChangeHistory>>(
     `/api/v1/suppliers/${supplierId}/bank-history?skip=${skip}&limit=${limit}`
+  );
+}
+
+export function getSupplierDocuments(supplierId: number, skip = 0, limit = 50) {
+  return apiFetch<PaginatedResponse<SupplierDocument>>(
+    `/api/v1/suppliers/${supplierId}/documents?skip=${skip}&limit=${limit}`
   );
 }

@@ -5,6 +5,7 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   getSupplierBankHistory,
+  getSupplierDocuments,
   getSuppliers,
   getSupplierTransactions,
 } from "@/services/supplierService";
@@ -12,6 +13,7 @@ import {
   BankChangeHistory,
   formatINR,
   Supplier,
+  SupplierDocument,
   SupplierTransaction,
 } from "@/types/risk";
 
@@ -26,6 +28,7 @@ export default function SuppliersPage() {
   );
   const [transactions, setTransactions] = useState<SupplierTransaction[]>([]);
   const [bankHistory, setBankHistory] = useState<BankChangeHistory[]>([]);
+  const [documents, setDocuments] = useState<SupplierDocument[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
 
   useEffect(() => {
@@ -66,12 +69,14 @@ export default function SuppliersPage() {
     setSelectedSupplier(sup);
     setDetailLoading(true);
     try {
-      const [txnRes, bankRes] = await Promise.all([
+      const [txnRes, bankRes, docRes] = await Promise.all([
         getSupplierTransactions(sup.id),
         getSupplierBankHistory(sup.id),
+        getSupplierDocuments(sup.id),
       ]);
       setTransactions(txnRes.items);
       setBankHistory(bankRes.items);
+      setDocuments(docRes.items);
     } finally {
       setDetailLoading(false);
     }
@@ -204,9 +209,52 @@ export default function SuppliersPage() {
                       <strong>{b.masked_new_account ?? "—"}</strong>
                     </p>
                     <p className="mt-1 text-slate-600">
-                      IFSC: {b.previous_ifsc ?? "—"} → {b.new_ifsc ?? "—"} •{" "}
-                      {b.verified}
+                      IFSC: {b.previous_ifsc ?? "—"} → {b.new_ifsc ?? "—"}
                     </p>
+                    <p className="mt-1 text-slate-600">
+                      Verification:{" "}
+                      <strong>
+                        {b.verified.toLowerCase() === "verified"
+                          ? "Verified"
+                          : "Not Verified"}
+                      </strong>{" "}
+                      • Change status: <strong>{b.verified}</strong>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2">
+            <h2 className="text-base font-semibold text-slate-900">
+              Supplier Documents ({selectedSupplier.supplier_code})
+            </h2>
+            {detailLoading ? (
+              <p className="mt-3 text-sm text-slate-500">Loading...</p>
+            ) : documents.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-500">
+                No supplier documents have been saved in the database.
+              </p>
+            ) : (
+              <ul className="mt-4 space-y-2 text-xs">
+                {documents.map((doc) => (
+                  <li
+                    key={doc.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 p-3"
+                  >
+                    <div>
+                      <p className="font-semibold text-slate-900">
+                        {doc.document_name}
+                      </p>
+                      <p className="mt-0.5 text-slate-600">
+                        Type: {doc.document_type || "—"} • Uploaded:{" "}
+                        {doc.uploaded_at
+                          ? new Date(doc.uploaded_at).toLocaleDateString()
+                          : "—"}
+                      </p>
+                    </div>
+                    <StatusBadge status={doc.verification_status} />
                   </li>
                 ))}
               </ul>

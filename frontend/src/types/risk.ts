@@ -106,6 +106,16 @@ export interface BankChangeHistory {
   masked_new_account: string | null;
 }
 
+export interface SupplierDocument {
+  id: number;
+  supplier_id: number;
+  document_name: string;
+  document_type: string;
+  external_file_id: string | null;
+  verification_status: string;
+  uploaded_at: string;
+}
+
 export interface RiskInvestigation {
   id: number;
   investigation_code: string;
