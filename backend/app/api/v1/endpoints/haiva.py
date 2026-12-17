@@ -2,6 +2,10 @@
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
+from app.core.auth import AuthenticatedActor, require_actor
+from app.core.config import Settings, get_settings
+from app.core.rate_limit import enforce_haiva_rate_limit
+
 from app.schemas.haiva import (
     HaivaChatRequest,
     HaivaChatResponse,
@@ -42,6 +46,9 @@ def get_haiva_status(service: HaivaIntegrationService = Depends(get_haiva_servic
 def create_haiva_session(
     payload: HaivaSessionCreateRequest,
     service: HaivaIntegrationService = Depends(get_haiva_service),
+    settings: Settings = Depends(get_settings),
+    _actor: AuthenticatedActor = Depends(require_actor),
+    _rate_limit: None = Depends(enforce_haiva_rate_limit),
 ):
     try:
         agent_id = service.resolve_agent_id(payload.agent_type)
@@ -51,7 +58,7 @@ def create_haiva_session(
             userId=data.get("userId"),
             agentId=data.get("agentId") or agent_id,
             statusCode=data.get("statusCode", 200),
-            raw=data,
+            raw=data if settings.haiva_include_raw_response else {},
         )
     except HaivaNotConfiguredError as exc:
         raise HTTPException(
@@ -74,6 +81,9 @@ def create_haiva_session(
 def send_haiva_chat(
     payload: HaivaChatRequest,
     service: HaivaIntegrationService = Depends(get_haiva_service),
+    settings: Settings = Depends(get_settings),
+    _actor: AuthenticatedActor = Depends(require_actor),
+    _rate_limit: None = Depends(enforce_haiva_rate_limit),
 ):
     try:
         agent_id = service.resolve_agent_id(payload.agent_type)
@@ -102,7 +112,7 @@ def send_haiva_chat(
             userId=data.get("userId") or payload.user_id,
             timestamp=data.get("timestamp"),
             statusCode=parsed_status,
-            raw=data,
+            raw=data if settings.haiva_include_raw_response else {},
         )
     except HaivaNotConfiguredError as exc:
         raise HTTPException(

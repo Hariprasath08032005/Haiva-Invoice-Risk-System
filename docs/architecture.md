@@ -1,42 +1,27 @@
 # System Architecture
 
-## Overview
-
-The **AI-Powered Invoice & Supplier Risk Verification System** follows a layered architecture separating the user interface, API orchestration, relational persistence, and AI agent workflows.
+## High-Level Overview
 
 ```text
 +-------------------+       REST / JSON       +-------------------+
 |  Next.js Frontend | <---------------------> |  FastAPI Backend  |
-|  (React, TS, TW)  |                         |  (Python, Pydantic)|
+|  (localhost:3000) |   CORS Restricted       |  (127.0.0.1:8000) |
 +-------------------+                         +---------+---------+
                                                         |
                                    +--------------------+--------------------+
                                    |                                         |
                                    v                                         v
                        +-----------------------+                 +-----------------------+
-                       |  PostgreSQL Database  |                 | Haiva Enterprise AI   |
-                       |  (SQLAlchemy/Alembic) |                 | (Existing Agents)     |
+                       |  PostgreSQL 17.12     |                 | Haiva Enterprise AI   |
+                       |  (invoice_risk_db)    |                 | (Coordinator +        |
+                       |  SQLAlchemy + Alembic |                 |  2 Specialist Agents) |
                        +-----------------------+                 +-----------------------+
 ```
 
-## Components
+## Workflows
 
-1. **Next.js Frontend (`frontend/`)**
-   - Provides the dashboard for reviewing invoices, supplier risk profiles, and consolidated investigation reports.
-   - Communicates exclusively with the FastAPI backend via REST APIs.
-
-2. **FastAPI Backend (`backend/`)**
-   - Exposes RESTful endpoints validated with Pydantic.
-   - Enforces security rules (e.g., masking bank account numbers to show only the last four digits).
-   - Coordinates database reads/writes and delegates AI investigations to Haiva.
-
-3. **PostgreSQL Database (`PostgreSQL 17.12`, database `invoice_risk_db`)**
-   - Stores application state, persisted verification results, and audit logs using SQLAlchemy 2.x models (`backend/app/database/base.py`), `psycopg` v3 driver, and Alembic migrations (`backend/alembic/`).
-
-4. **Haiva Enterprise AI Platform (External / Existing)**
-   - Houses the pre-built and tested agents:
-     - `Invoice Verification Agent`
-     - `Supplier Risk Verification Agent`
-     - `Risk Investigation Coordinator`
-   - Connected to configured data sources (`SupplierData`, `InvoiceData`, `PurchaseOrderData`, `SupplierTransactions`, `BankChangeHistory`, `HistoricalInvoiceData`, and Google Drive supporting-document register).
-   - *Note: Backend integration is currently a placeholder until the Haiva API endpoint, authentication method, and request/response schemas are confirmed.*
+1. **Invoice Verification:** FastAPI exposes `invoices` joined with `purchase_orders` (`po_number`) and `historical_invoices` (`/duplicate-check`), distinguishing `not_verified` from `possible_duplicate` without assuming prior payment.
+2. **Supplier Verification:** FastAPI exposes `suppliers`, `supplier_transactions`, `bank_change_history` (masked to last 4 digits), and `supplier_documents`.
+3. **Haiva AI Orchestration:** `HaivaIntegrationService` creates sessions (`POST /v1/session` with `agent_id`) and sends messages (`POST /v1/chat` with `agentId` and `contentType: "Json"`), keeping all API keys in `backend/.env`.
+4. **Investigation Persistence:** Consolidated Coordinator reports from `/chat` can be saved via `POST /api/v1/investigations` into `risk_investigations`.
+5. **Human Governance:** Saved investigations support two sequential demo-level review stages (`POST /finance-review` followed by `POST /second-person-review` by a different reviewer). Payment approval and execution are intentionally not implemented.

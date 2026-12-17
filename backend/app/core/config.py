@@ -1,8 +1,9 @@
 """Application settings loaded securely from environment variables."""
 
 from functools import lru_cache
-from typing import Optional
+from typing import Literal, Optional
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,18 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     app_port: int = 8000
+    auth_mode: Literal["demo", "jwt"] = "demo"
+    haiva_include_raw_response: bool = False
+    haiva_rate_limit_requests: int = 30
+    haiva_rate_limit_window_seconds: int = 60
+
+    @model_validator(mode="after")
+    def validate_production_auth(self) -> "Settings":
+        if self.app_env.lower() == "production" and self.auth_mode == "demo":
+            raise ValueError(
+                "AUTH_MODE='demo' is not allowed when APP_ENV='production'."
+            )
+        return self
     database_url: str = (
         "postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5432/invoice_risk_db"
     )

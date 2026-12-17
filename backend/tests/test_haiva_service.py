@@ -7,7 +7,8 @@ import httpx
 from fastapi.testclient import TestClient
 
 from app.api.v1.endpoints.haiva import get_haiva_service
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
+from app.core.rate_limit import haiva_rate_limiter
 from app.main import app
 from app.services.haiva_service import (
     HaivaIntegrationService,
@@ -181,6 +182,35 @@ class TestHaivaEndpoints(unittest.TestCase):
         self.assertEqual(chat.json()["agentId"], "coord-1")
         self.assertEqual(chat.json()["timestamp"], 1797500507)
         self.assertEqual(chat.json()["statusCode"], 200)
+        self.assertEqual(chat.json()["raw"], {})
+
+    def test_production_disallows_demo_auth_mode(self):
+        with self.assertRaises(ValueError):
+            Settings(_env_file=None, app_env="production", auth_mode="demo")
+
+    def test_haiva_rate_limit_enforced(self):
+        haiva_rate_limiter.reset()
+        limited_settings = Settings(
+            _env_file=None,
+            haiva_rate_limit_requests=2,
+            haiva_rate_limit_window_seconds=60,
+        )
+        app.dependency_overrides[get_settings] = lambda: limited_settings
+        try:
+            r1 = self.client.post(
+                "/api/v1/haiva/sessions", json={"agent_type": "coordinator"}
+            )
+            r2 = self.client.post(
+                "/api/v1/haiva/sessions", json={"agent_type": "coordinator"}
+            )
+            r3 = self.client.post(
+                "/api/v1/haiva/sessions", json={"agent_type": "coordinator"}
+            )
+            self.assertEqual(r1.status_code, 200)
+            self.assertEqual(r2.status_code, 200)
+            self.assertEqual(r3.status_code, 429)
+        finally:
+            haiva_rate_limiter.reset()
 
 
 if __name__ == "__main__":
