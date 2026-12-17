@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { href: "/invoices", label: "Invoices" },
   { href: "/suppliers", label: "Suppliers" },
   { href: "/investigations", label: "Risk Investigations" },
+  { href: "/chat", label: "AI Investigation Chat" },
 ];
 
 export function DashboardShell({

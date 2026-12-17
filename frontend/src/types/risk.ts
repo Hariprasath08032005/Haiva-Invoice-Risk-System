@@ -129,6 +129,16 @@ export interface RiskInvestigation {
   created_at: string;
 }
 
+export interface RiskInvestigationCreate {
+  supplier_code: string;
+  invoice_number?: string | null;
+  overall_risk_level: string;
+  summary: string;
+  recommendation?: string | null;
+  risk_score?: number | null;
+  investigation_code?: string | null;
+}
+
 export function formatINR(amount: string | number | null | undefined): string {
   if (amount === null || amount === undefined || amount === "") {
     return "—";

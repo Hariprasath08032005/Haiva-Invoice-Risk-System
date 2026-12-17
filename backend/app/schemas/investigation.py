@@ -3,7 +3,19 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class RiskInvestigationCreate(BaseModel):
+    """Request schema for persisting a consolidated Coordinator investigation report."""
+
+    supplier_code: str = Field(..., min_length=1, max_length=50)
+    invoice_number: Optional[str] = Field(default=None, max_length=100)
+    overall_risk_level: str = Field(..., min_length=1, max_length=50)
+    summary: str = Field(..., min_length=1)
+    recommendation: Optional[str] = Field(default=None, max_length=100)
+    risk_score: Optional[float] = None
+    investigation_code: Optional[str] = Field(default=None, max_length=100)
 
 
 class RiskInvestigationResponse(BaseModel):

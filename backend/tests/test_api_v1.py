@@ -234,7 +234,7 @@ class TestApiV1Endpoints(unittest.TestCase):
     def test_investigations_list_and_detail(self):
         res = self.client.get("/api/v1/investigations")
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.json()["total"], 1)
+        self.assertGreaterEqual(res.json()["total"], 1)
         self.assertIsNone(res.json()["items"][0]["risk_score"])
 
         detail = self.client.get("/api/v1/investigations/1")
@@ -243,6 +243,73 @@ class TestApiV1Endpoints(unittest.TestCase):
 
         missing = self.client.get("/api/v1/investigations/9999")
         self.assertEqual(missing.status_code, 404)
+
+    def test_create_investigation_and_validation(self):
+        # Successful save
+        res = self.client.post(
+            "/api/v1/investigations",
+            json={
+                "supplier_code": "SUP001",
+                "invoice_number": "INV-2026-001",
+                "overall_risk_level": "High",
+                "summary": "Consolidated Coordinator report for INV-2026-001.",
+                "recommendation": "Human finance review required",
+                "investigation_code": "INVG-TEST-001",
+            },
+        )
+        self.assertEqual(res.status_code, 201)
+        data = res.json()
+        self.assertEqual(data["investigation_code"], "INVG-TEST-001")
+        self.assertEqual(data["status"], "completed")
+        self.assertIsNone(data["risk_score"])
+
+        # Duplicate investigation code -> 409
+        dup = self.client.post(
+            "/api/v1/investigations",
+            json={
+                "supplier_code": "SUP001",
+                "invoice_number": "INV-2026-001",
+                "overall_risk_level": "High",
+                "summary": "Duplicate code test.",
+                "investigation_code": "INVG-TEST-001",
+            },
+        )
+        self.assertEqual(dup.status_code, 409)
+
+        # Invalid supplier -> 404
+        bad_sup = self.client.post(
+            "/api/v1/investigations",
+            json={
+                "supplier_code": "SUP999",
+                "overall_risk_level": "Low",
+                "summary": "Invalid supplier test.",
+            },
+        )
+        self.assertEqual(bad_sup.status_code, 404)
+
+        # Invalid invoice -> 404
+        bad_inv = self.client.post(
+            "/api/v1/investigations",
+            json={
+                "supplier_code": "SUP001",
+                "invoice_number": "INV-9999",
+                "overall_risk_level": "Low",
+                "summary": "Invalid invoice test.",
+            },
+        )
+        self.assertEqual(bad_inv.status_code, 404)
+
+        # Mismatched invoice/supplier -> 400 (INV-2026-002 belongs to SUP002)
+        mismatch = self.client.post(
+            "/api/v1/investigations",
+            json={
+                "supplier_code": "SUP001",
+                "invoice_number": "INV-2026-002",
+                "overall_risk_level": "Medium",
+                "summary": "Mismatch test.",
+            },
+        )
+        self.assertEqual(mismatch.status_code, 400)
 
 
 if __name__ == "__main__":
