@@ -1,0 +1,102 @@
+"""Haiva Enterprise AI session and chat REST endpoints."""
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.schemas.haiva import (
+    HaivaChatRequest,
+    HaivaChatResponse,
+    HaivaSessionCreateRequest,
+    HaivaSessionResponse,
+    HaivaStatusResponse,
+)
+from app.services.haiva_service import (
+    HaivaIntegrationService,
+    HaivaNotConfiguredError,
+    HaivaServiceError,
+)
+
+router = APIRouter()
+
+
+def get_haiva_service() -> HaivaIntegrationService:
+    """Dependency provider for HaivaIntegrationService."""
+    return HaivaIntegrationService()
+
+
+@router.get(
+    "/status",
+    response_model=HaivaStatusResponse,
+    summary="Get Haiva integration status",
+    description="Check whether Haiva configuration and agent IDs are loaded (no secrets exposed).",
+)
+def get_haiva_status(service: HaivaIntegrationService = Depends(get_haiva_service)):
+    return service.get_integration_status()
+
+
+@router.post(
+    "/sessions",
+    response_model=HaivaSessionResponse,
+    summary="Create Haiva session",
+    description="Create a conversation session for coordinator, invoice, or supplier agent.",
+)
+def create_haiva_session(
+    payload: HaivaSessionCreateRequest,
+    service: HaivaIntegrationService = Depends(get_haiva_service),
+):
+    try:
+        agent_id = service.resolve_agent_id(payload.agent_type)
+        data = service.create_session(agent_id=agent_id)
+        return HaivaSessionResponse(
+            sessionId=data.get("sessionId"),
+            userId=data.get("userId"),
+            agentId=data.get("agentId") or agent_id,
+            statusCode=data.get("statusCode", 200),
+            raw=data,
+        )
+    except HaivaNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except HaivaServiceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/chat",
+    response_model=HaivaChatResponse,
+    summary="Send message to Haiva agent",
+    description="Send a message to an active Haiva conversation session.",
+)
+def send_haiva_chat(
+    payload: HaivaChatRequest,
+    service: HaivaIntegrationService = Depends(get_haiva_service),
+):
+    try:
+        data = service.send_message(
+            session_id=payload.session_id,
+            message=payload.message,
+            user_id=payload.user_id,
+        )
+        return HaivaChatResponse(
+            response=data.get("response"),
+            agentId=data.get("agentId"),
+            sessionId=data.get("sessionId") or payload.session_id,
+            userId=data.get("userId") or payload.user_id,
+            timestamp=data.get("timestamp"),
+            statusCode=data.get("statusCode", 200),
+            raw=data,
+        )
+    except HaivaNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except HaivaServiceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc

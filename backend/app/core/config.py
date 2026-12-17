@@ -1,0 +1,40 @@
+"""Application settings loaded securely from environment variables."""
+
+from functools import lru_cache
+from typing import Optional
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Backend configuration settings. Never log or expose secret values."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: str = "development"
+    app_port: int = 8000
+    database_url: str = (
+        "postgresql+psycopg://postgres:YOUR_PASSWORD@localhost:5432/invoice_risk_db"
+    )
+
+    # Haiva Enterprise AI Platform (configured in backend/.env)
+    haiva_api_base_url: Optional[str] = None
+    haiva_session_endpoint: str = "/sessions"
+    haiva_chat_endpoint: str = "/chat"
+    haiva_api_key: Optional[str] = None
+    haiva_p_key: Optional[str] = None
+
+    # Haiva Agent IDs (to be populated once confirmed in Haiva workspace)
+    haiva_invoice_agent_id: Optional[str] = None
+    haiva_supplier_agent_id: Optional[str] = None
+    haiva_coordinator_agent_id: Optional[str] = None
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached application settings."""
+    return Settings()

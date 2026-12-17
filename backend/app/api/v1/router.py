@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import investigations, invoices, suppliers
+from app.api.v1.endpoints import haiva, investigations, invoices, suppliers
 
 api_v1_router = APIRouter()
 
@@ -11,3 +11,4 @@ api_v1_router.include_router(invoices.router, prefix="/invoices", tags=["invoice
 api_v1_router.include_router(
     investigations.router, prefix="/investigations", tags=["investigations"]
 )
+api_v1_router.include_router(haiva.router, prefix="/haiva", tags=["haiva"])
