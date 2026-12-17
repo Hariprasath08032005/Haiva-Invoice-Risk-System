@@ -50,13 +50,17 @@ class TestHaivaIntegrationService(unittest.TestCase):
             self.assertEqual(request.headers.get("apikey"), "test-api-key")
             self.assertEqual(request.headers.get("pkey"), "test-p-key")
             if request.url.path.endswith("/v1/session"):
-                self.assertEqual(request.url.params.get("agentId"), "agent-coord")
+                self.assertEqual(request.url.params.get("agent_id"), "agent-coord")
+                self.assertNotIn("agentId", request.url.params)
                 return httpx.Response(
                     200, json={"sessionId": "sess-001", "userId": "user-001"}
                 )
             if request.url.path.endswith("/v1/chat"):
+                self.assertEqual(request.url.params.get("agentId"), "agent-coord")
                 body = json.loads(request.content.decode("utf-8"))
                 self.assertEqual(body["sessionId"], "sess-001")
+                self.assertEqual(body["contentType"], "Json")
+                self.assertEqual(body["chatByType"], "user")
                 self.assertEqual(body["content"]["type"], "text")
                 self.assertEqual(body["content"]["data"]["message"], "Hello")
                 return httpx.Response(
@@ -121,9 +125,17 @@ class TestHaivaEndpoints(unittest.TestCase):
                     200,
                     json={
                         "sessionId": "sess-api-1",
-                        "userId": "usr-1",
-                        "response": "Agent ready",
-                        "statusCode": 200,
+                        "chatBy": "coord-1",
+                        "chatByType": "agent",
+                        "content": {
+                            "type": "text",
+                            "data": {
+                                "message": "Welcome to the Risk Verification System.",
+                                "status": "success",
+                            },
+                        },
+                        "timestamp": 1797500507,
+                        "statusCode": "200",
                     },
                 )
             return httpx.Response(404)
@@ -163,7 +175,12 @@ class TestHaivaEndpoints(unittest.TestCase):
             json={"session_id": "sess-api-1", "message": "Ping"},
         )
         self.assertEqual(chat.status_code, 200)
-        self.assertEqual(chat.json()["response"], "Agent ready")
+        self.assertEqual(
+            chat.json()["response"], "Welcome to the Risk Verification System."
+        )
+        self.assertEqual(chat.json()["agentId"], "coord-1")
+        self.assertEqual(chat.json()["timestamp"], 1797500507)
+        self.assertEqual(chat.json()["statusCode"], 200)
 
 
 if __name__ == "__main__":

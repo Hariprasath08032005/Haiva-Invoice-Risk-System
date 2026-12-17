@@ -7,11 +7,14 @@ Verified contract:
   chatByType, chatBy, and sessionId.
 """
 
+import logging
 from typing import Any, Dict, Literal, Optional
 
 import httpx
 
 from app.core.config import Settings, get_settings
+
+logger = logging.getLogger(__name__)
 
 AgentRole = Literal["coordinator", "invoice", "supplier"]
 
@@ -98,21 +101,37 @@ class HaivaIntegrationService:
         endpoint = session_path or self._settings.haiva_session_endpoint
         url = f"{base_url}/{endpoint.lstrip('/')}"
         headers = self._build_headers()
-        params = {"agentId": agent_id}
+        params: Dict[str, str] = {"agent_id": agent_id}
+        optional_params = {
+            "agent_version": self._settings.haiva_agent_version,
+            "agent_platform": self._settings.haiva_agent_platform,
+            "environment": self._settings.haiva_environment,
+            "org_id": self._settings.haiva_org_id,
+            "workspace_id": self._settings.haiva_workspace_id,
+        }
+        for key, value in optional_params.items():
+            if value:
+                params[key] = value
 
         try:
             if self._http_client is not None:
                 response = self._http_client.post(
-                    url, params=params, headers=headers, timeout=30.0
+                    url, params=params, json={}, headers=headers, timeout=30.0
                 )
             else:
                 with httpx.Client(timeout=30.0) as client:
-                    response = client.post(url, params=params, headers=headers)
+                    response = client.post(url, params=params, json={}, headers=headers)
             response.raise_for_status()
             return response.json()
         except httpx.TimeoutException as exc:
             raise HaivaServiceError("Haiva session request timed out.") from exc
         except httpx.HTTPStatusError as exc:
+            logger.warning(
+                "Haiva session error: POST %s params=%s status=%s",
+                endpoint,
+                list(params.keys()),
+                exc.response.status_code,
+            )
             raise HaivaServiceError(
                 f"Haiva session request failed with HTTP {exc.response.status_code}."
             ) from exc
@@ -126,6 +145,7 @@ class HaivaIntegrationService:
         session_id: str,
         message: str,
         user_id: str = "finance-reviewer",
+        agent_id: Optional[str] = None,
         chat_path: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Send a message to a Haiva agent within an existing session."""
@@ -134,16 +154,30 @@ class HaivaIntegrationService:
                 "Both session_id and message are required."
             )
 
+        resolved_agent_id = agent_id or self.resolve_agent_id("coordinator")
         base_url = self._require_base_url()
         endpoint = chat_path or self._settings.haiva_chat_endpoint
         url = f"{base_url}/{endpoint.lstrip('/')}"
         headers = self._build_headers()
+
+        params: Dict[str, str] = {"agentId": resolved_agent_id}
+        optional_params = {
+            "agent_version": self._settings.haiva_agent_version,
+            "agent_platform": self._settings.haiva_agent_platform,
+            "environment": self._settings.haiva_environment,
+            "org_id": self._settings.haiva_org_id,
+            "workspace_id": self._settings.haiva_workspace_id,
+        }
+        for key, value in optional_params.items():
+            if value:
+                params[key] = value
+
         payload = {
             "content": {
-                "type": "text",
                 "data": {"message": message},
+                "type": "text",
             },
-            "contentType": "text",
+            "contentType": "Json",
             "chatByType": "user",
             "chatBy": user_id,
             "sessionId": session_id,
@@ -152,11 +186,13 @@ class HaivaIntegrationService:
         try:
             if self._http_client is not None:
                 response = self._http_client.post(
-                    url, json=payload, headers=headers, timeout=60.0
+                    url, params=params, json=payload, headers=headers, timeout=60.0
                 )
             else:
                 with httpx.Client(timeout=60.0) as client:
-                    response = client.post(url, json=payload, headers=headers)
+                    response = client.post(
+                        url, params=params, json=payload, headers=headers
+                    )
             response.raise_for_status()
             return response.json()
         except httpx.TimeoutException as exc:

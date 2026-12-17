@@ -76,18 +76,32 @@ def send_haiva_chat(
     service: HaivaIntegrationService = Depends(get_haiva_service),
 ):
     try:
+        agent_id = service.resolve_agent_id(payload.agent_type)
         data = service.send_message(
             session_id=payload.session_id,
             message=payload.message,
             user_id=payload.user_id,
+            agent_id=agent_id,
         )
+        content_obj = data.get("content") if isinstance(data.get("content"), dict) else {}
+        content_data = (
+            content_obj.get("data") if isinstance(content_obj.get("data"), dict) else {}
+        )
+        extracted_message = content_data.get("message") or data.get("response")
+        extracted_agent_id = data.get("chatBy") or data.get("agentId")
+        raw_status = data.get("statusCode", 200)
+        try:
+            parsed_status = int(raw_status)
+        except (TypeError, ValueError):
+            parsed_status = 200
+
         return HaivaChatResponse(
-            response=data.get("response"),
-            agentId=data.get("agentId"),
+            response=extracted_message,
+            agentId=extracted_agent_id,
             sessionId=data.get("sessionId") or payload.session_id,
             userId=data.get("userId") or payload.user_id,
             timestamp=data.get("timestamp"),
-            statusCode=data.get("statusCode", 200),
+            statusCode=parsed_status,
             raw=data,
         )
     except HaivaNotConfiguredError as exc:

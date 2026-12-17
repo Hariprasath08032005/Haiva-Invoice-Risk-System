@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     haiva_supplier_agent_id: Optional[str] = None
     haiva_coordinator_agent_id: Optional[str] = None
 
+    # Haiva Session Query Parameters (from Haiva API Endpoint console)
+    haiva_agent_version: Optional[str] = None
+    haiva_agent_platform: Optional[str] = None
+    haiva_environment: Optional[str] = None
+    haiva_org_id: Optional[str] = None
+    haiva_workspace_id: Optional[str] = None
+
 
 @lru_cache
 def get_settings() -> Settings:
