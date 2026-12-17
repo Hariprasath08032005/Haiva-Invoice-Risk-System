@@ -1,4 +1,4 @@
-# AI-Powered Invoice & Supplier Risk Verification System
+ AI-Powered Invoice & Supplier Risk Verification System
 
 An enterprise hackathon prototype for automating invoice verification, supplier risk assessment, and human-governed investigation tracking using **Next.js**, **FastAPI**, **PostgreSQL**, and **Haiva Enterprise AI** agents.
 
