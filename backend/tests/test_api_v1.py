@@ -311,6 +311,121 @@ class TestApiV1Endpoints(unittest.TestCase):
         )
         self.assertEqual(mismatch.status_code, 400)
 
+    def test_human_review_governance_workflow(self):
+        # Create isolated investigation for review tests
+        created = self.client.post(
+            "/api/v1/investigations",
+            json={
+                "supplier_code": "SUP001",
+                "invoice_number": "INV-2026-001",
+                "overall_risk_level": "High",
+                "summary": "Governance test report.",
+                "investigation_code": "INVG-GOV-001",
+            },
+        )
+        self.assertEqual(created.status_code, 201)
+        inv_id = created.json()["id"]
+
+        # Second-person review before finance review -> 400
+        early_2nd = self.client.post(
+            f"/api/v1/investigations/{inv_id}/second-person-review",
+            json={
+                "reviewer_name": "Bob",
+                "review_decision": "reviewed",
+            },
+        )
+        self.assertEqual(early_2nd.status_code, 400)
+
+        # Blank reviewer name -> 422
+        blank_name = self.client.post(
+            f"/api/v1/investigations/{inv_id}/finance-review",
+            json={
+                "reviewer_name": "   ",
+                "review_decision": "reviewed",
+            },
+        )
+        self.assertEqual(blank_name.status_code, 422)
+
+        # Invalid decision -> 422
+        bad_decision = self.client.post(
+            f"/api/v1/investigations/{inv_id}/finance-review",
+            json={
+                "reviewer_name": "Alice",
+                "review_decision": "approved_payment",
+            },
+        )
+        self.assertEqual(bad_decision.status_code, 422)
+
+        # Nonexistent investigation -> 404
+        missing = self.client.post(
+            "/api/v1/investigations/99999/finance-review",
+            json={
+                "reviewer_name": "Alice",
+                "review_decision": "reviewed",
+            },
+        )
+        self.assertEqual(missing.status_code, 404)
+
+        # Successful finance review -> 200
+        fin_ok = self.client.post(
+            f"/api/v1/investigations/{inv_id}/finance-review",
+            json={
+                "reviewer_name": "Alice",
+                "review_decision": "reviewed",
+                "review_notes": "Checked PO and duplicate flag.",
+            },
+        )
+        self.assertEqual(fin_ok.status_code, 200)
+        self.assertEqual(fin_ok.json()["finance_review_status"], "reviewed")
+        self.assertEqual(fin_ok.json()["finance_reviewed_by"], "Alice")
+        self.assertEqual(fin_ok.json()["status"], "completed")
+        self.assertEqual(fin_ok.json()["overall_risk_level"], "High")
+
+        # Repeated finance review -> 409
+        fin_dup = self.client.post(
+            f"/api/v1/investigations/{inv_id}/finance-review",
+            json={
+                "reviewer_name": "Charlie",
+                "review_decision": "reviewed",
+            },
+        )
+        self.assertEqual(fin_dup.status_code, 409)
+
+        # Same reviewer attempting second-person review -> 400
+        same_person = self.client.post(
+            f"/api/v1/investigations/{inv_id}/second-person-review",
+            json={
+                "reviewer_name": "alice",
+                "review_decision": "reviewed",
+            },
+        )
+        self.assertEqual(same_person.status_code, 400)
+
+        # Successful second-person review by different reviewer -> 200
+        sec_ok = self.client.post(
+            f"/api/v1/investigations/{inv_id}/second-person-review",
+            json={
+                "reviewer_name": "Bob",
+                "review_decision": "requires_follow_up",
+                "review_notes": "Awaiting GST certificate.",
+            },
+        )
+        self.assertEqual(sec_ok.status_code, 200)
+        self.assertEqual(
+            sec_ok.json()["second_person_review_status"], "requires_follow_up"
+        )
+        self.assertEqual(sec_ok.json()["second_person_reviewed_by"], "Bob")
+
+        # Repeated second-person review -> 409
+        sec_dup = self.client.post(
+            f"/api/v1/investigations/{inv_id}/second-person-review",
+            json={
+                "reviewer_name": "Charlie",
+                "review_decision": "reviewed",
+            },
+        )
+        self.assertEqual(sec_dup.status_code, 409)
+
 
 if __name__ == "__main__":
     unittest.main()

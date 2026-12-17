@@ -1,9 +1,9 @@
 """Pydantic schemas for Risk Investigation endpoints."""
 
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class RiskInvestigationCreate(BaseModel):
@@ -32,7 +32,31 @@ class RiskInvestigationResponse(BaseModel):
     summary: Optional[str] = None
     recommendation: Optional[str] = None
     status: str
+    finance_review_status: Optional[str] = None
+    finance_reviewed_by: Optional[str] = None
+    finance_reviewed_at: Optional[datetime] = None
+    finance_review_notes: Optional[str] = None
+    second_person_review_status: Optional[str] = None
+    second_person_reviewed_by: Optional[str] = None
+    second_person_reviewed_at: Optional[datetime] = None
+    second_person_review_notes: Optional[str] = None
     created_at: datetime
+
+
+class ReviewActionRequest(BaseModel):
+    """Request schema for recording a human finance or second-person review."""
+
+    reviewer_name: str = Field(..., min_length=1, max_length=255)
+    review_decision: Literal["reviewed", "requires_follow_up"]
+    review_notes: Optional[str] = Field(default=None, max_length=2000)
+
+    @field_validator("reviewer_name")
+    @classmethod
+    def reviewer_name_not_blank(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("reviewer_name must not be blank.")
+        return stripped
 
 
 class RiskInvestigationListResponse(BaseModel):

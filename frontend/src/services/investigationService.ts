@@ -1,6 +1,7 @@
 import { apiFetch } from "@/services/api";
 import {
   PaginatedResponse,
+  ReviewActionRequest,
   RiskInvestigation,
   RiskInvestigationCreate,
 } from "@/types/risk";
@@ -22,4 +23,30 @@ export function saveInvestigation(payload: RiskInvestigationCreate) {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export function submitFinanceReview(
+  investigationId: number,
+  payload: ReviewActionRequest
+) {
+  return apiFetch<RiskInvestigation>(
+    `/api/v1/investigations/${investigationId}/finance-review`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function submitSecondPersonReview(
+  investigationId: number,
+  payload: ReviewActionRequest
+) {
+  return apiFetch<RiskInvestigation>(
+    `/api/v1/investigations/${investigationId}/second-person-review`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
 }

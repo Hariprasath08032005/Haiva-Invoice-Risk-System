@@ -126,7 +126,21 @@ export interface RiskInvestigation {
   summary: string | null;
   recommendation: string | null;
   status: string;
+  finance_review_status: string | null;
+  finance_reviewed_by: string | null;
+  finance_reviewed_at: string | null;
+  finance_review_notes: string | null;
+  second_person_review_status: string | null;
+  second_person_reviewed_by: string | null;
+  second_person_reviewed_at: string | null;
+  second_person_review_notes: string | null;
   created_at: string;
+}
+
+export interface ReviewActionRequest {
+  reviewer_name: string;
+  review_decision: "reviewed" | "requires_follow_up";
+  review_notes?: string | null;
 }
 
 export interface RiskInvestigationCreate {

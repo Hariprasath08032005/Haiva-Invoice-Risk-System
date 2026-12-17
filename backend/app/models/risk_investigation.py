@@ -23,4 +23,22 @@ class RiskInvestigation(Base):
     summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     recommendation: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="completed", nullable=False)
+    finance_review_status: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    finance_reviewed_by: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    finance_reviewed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    finance_review_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    second_person_review_status: Mapped[Optional[str]] = mapped_column(
+        String(50), nullable=True
+    )
+    second_person_reviewed_by: Mapped[Optional[str]] = mapped_column(
+        String(255), nullable=True
+    )
+    second_person_reviewed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    second_person_review_notes: Mapped[Optional[str]] = mapped_column(
+        Text, nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
